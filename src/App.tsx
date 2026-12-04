@@ -11,11 +11,18 @@ import { useUpdaterStore } from '@/stores/use-updater-store';
  *   /output   投影输出（无边框全屏，仅经文；桌面端由 Tauri 第二窗口承载）
  */
 export default function App() {
-  // 启动时后台静默检查更新（仅 Tauri 桌面端；有更新则右下角出现「更新」按钮）
+  // 启动时检查一次更新（仅 Tauri 桌面端）；失败原因写入 store，可在设置里看到并手动重试
   useEffect(() => {
-    void checkForUpdate().then((u) => {
-      if (u) useUpdaterStore.getState().setUpdate(u);
+    let cancelled = false;
+    void checkForUpdate().then((r) => {
+      if (cancelled) return;
+      const s = useUpdaterStore.getState();
+      s.setUpdate(r.status === 'update' ? r.update : null);
+      s.setLastCheck(r);
     });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   return (

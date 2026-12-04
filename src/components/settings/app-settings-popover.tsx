@@ -9,11 +9,12 @@
  */
 
 import { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Github, Globe, Info, Keyboard, RotateCcw, Settings, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Github, Globe, Info, Keyboard, Loader2, RefreshCw, RotateCcw, Settings, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useShortcutsStore } from '@/stores/use-shortcuts-store';
+import { useUpdaterStore } from '@/stores/use-updater-store';
 import {
   SHORTCUT_ACTIONS,
   eventToShortcut,
@@ -22,6 +23,7 @@ import {
 } from '@/lib/shortcuts';
 import { GITHUB_REPO_URL, WEB_APP_URL, getAppVersion, openExternal } from '@/lib/app-info';
 import { CHANGELOG } from '@/lib/changelog';
+import { checkForUpdate } from '@/lib/app-updater';
 
 type TabId = 'shortcuts' | 'about';
 
@@ -199,9 +201,41 @@ function ShortcutsTab() {
 function AboutTab() {
   const [version, setVersion] = useState('…');
   const [showHistory, setShowHistory] = useState(false);
+  const lastCheck = useUpdaterStore((s) => s.lastCheck);
+  const [checking, setChecking] = useState(false);
   useEffect(() => {
     void getAppVersion().then(setVersion);
   }, []);
+
+  // 网页版没有自动更新，相关 UI 一律不渲染
+  const isDesktop = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+
+  /** 手动检查：结果写回全局状态，成功后右下角会出现「更新」按钮 */
+  const runCheck = async () => {
+    setChecking(true);
+    const r = await checkForUpdate();
+    const s = useUpdaterStore.getState();
+    s.setLastCheck(r);
+    s.setUpdate(r.status === 'update' ? r.update : null);
+    setChecking(false);
+  };
+
+  /** 只在有实际结果时给一行提示；网页版不显示 */
+  const checkHint = (() => {
+    if (!isDesktop || !lastCheck) return null;
+    switch (lastCheck.status) {
+      case 'update':
+        return `发现新版本 v${lastCheck.version}，点右下角「更新」安装。`;
+      case 'latest':
+        return '已是最新版本。';
+      case 'error':
+        return lastCheck.message;
+      default:
+        return null;
+    }
+  })();
+
+  const checkFailed = lastCheck?.status === 'error';
 
   // 点击版本号进入更新历史视图
   if (showHistory) {
@@ -259,21 +293,45 @@ function AboutTab() {
 
   return (
     <div className="space-y-2">
-      {/* 版本号：点击展开更新历史 */}
-      <button
-        onClick={() => setShowHistory(true)}
-        title="查看更新历史"
-        className="flex w-full items-center justify-between rounded-[10px] bg-foreground/[0.035] px-3 py-2.5 text-left ring-1 ring-inset ring-foreground/[0.06] transition-colors hover:bg-foreground/[0.06] focus-ring"
-      >
-        <span className="flex items-center gap-2">
-          <span className="text-[13px] text-foreground/85">当前版本</span>
-          <span className="text-[10px] text-muted-foreground/60">点击查看更新历史</span>
-        </span>
-        <span className="flex items-center gap-1">
-          <span className="tabular-nums text-xs text-muted-foreground">v{version}</span>
-          <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/60" />
-        </span>
-      </button>
+      {/* 当前版本：点击查看更新历史；桌面版在右侧直接放「检查更新」 */}
+      <div className="rounded-[10px] bg-foreground/[0.035] ring-1 ring-inset ring-foreground/[0.06]">
+        <div className="flex items-center gap-2 px-3 py-2.5">
+          <button
+            onClick={() => setShowHistory(true)}
+            title="查看更新历史"
+            className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-left focus-ring"
+          >
+            <span className="shrink-0 text-[13px] text-foreground/85">当前版本</span>
+            <span className="tabular-nums text-xs text-muted-foreground">v{version}</span>
+            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/50" />
+          </button>
+          {isDesktop && (
+            <button
+              onClick={() => void runCheck()}
+              disabled={checking}
+              title="立即检查是否有新版本"
+              className="flex h-6 shrink-0 items-center gap-1 rounded-md px-2 text-[11px] text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-ring disabled:opacity-60"
+            >
+              {checking ? (
+                <Loader2 className="h-3 w-3 animate-spin" strokeWidth={1.8} />
+              ) : (
+                <RefreshCw className="h-3 w-3" strokeWidth={1.8} />
+              )}
+              检查更新
+            </button>
+          )}
+        </div>
+        {checkHint && (
+          <p
+            className={cn(
+              'px-3 pb-2 text-[11px] leading-relaxed',
+              checkFailed ? 'text-accent/85' : 'text-muted-foreground/70',
+            )}
+          >
+            {checkHint}
+          </p>
+        )}
+      </div>
 
       {/* 外链 */}
       <div className="space-y-1.5">
@@ -291,9 +349,11 @@ function AboutTab() {
         />
       </div>
 
-      <p className="px-0.5 pt-1 text-[11px] leading-relaxed text-muted-foreground/60">
-        桌面版启动时会在后台自动检查更新，发现新版本后右下角会出现「更新」按钮。
-      </p>
+      {isDesktop && (
+        <p className="px-0.5 pt-1 text-[11px] leading-relaxed text-muted-foreground/60">
+          更新源在 GitHub，国内网络需要开启代理；检查失败时多为网络原因，可换代理后重试。
+        </p>
+      )}
     </div>
   );
 }

@@ -89,17 +89,17 @@ export function MillerColumns({ books, selection, chapterCount, verseCount, onSe
       });
     }
     return [
-      { key: 'book', label: '书卷', items: bookItems, width: 'w-[11.5rem]' },
+      { key: 'book', label: '书卷', items: bookItems, width: 'w-[10.5rem] shrink-0' },
       {
-        key: 'chapter', label: '章节', width: 'w-[4.5rem]',
+        key: 'chapter', label: '章节', width: 'min-w-0 flex-1',
         items: chapters.map((c) => ({ key: String(c), label: String(c), selected: selection.chapter === c })),
       },
       {
-        key: 'startVerse', label: '起始节', width: 'w-[4.5rem]',
+        key: 'startVerse', label: '起始节', width: 'min-w-0 flex-1',
         items: verses.map((v) => ({ key: String(v), label: String(v), selected: selection.startVerse === v })),
       },
       {
-        key: 'endVerse', label: '结束节', width: 'w-[4.5rem]',
+        key: 'endVerse', label: '结束节', width: 'min-w-0 flex-1',
         items: endVerses.map((v) => ({ key: String(v), label: String(v), selected: selection.endVerse === v })),
       },
     ];
@@ -262,11 +262,17 @@ export function MillerColumns({ books, selection, chapterCount, verseCount, onSe
           )}
         >
           {/* 列头 */}
-          <div className="flex h-9 shrink-0 items-center justify-between px-3">
-            <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+          {/* 列头：中文标题一律单行；数字列「标题 + 数量」作为一组居中 */}
+          <div
+            className={cn(
+              'flex h-9 shrink-0 items-center gap-1',
+              colIdx === 0 ? 'justify-between px-3' : 'justify-center px-1',
+            )}
+          >
+            <span className="shrink-0 whitespace-nowrap text-[11px] font-medium tracking-[0.02em] text-muted-foreground">
               {col.label}
             </span>
-            <span className="text-[10px] tabular-nums text-muted-foreground/60">
+            <span className="shrink-0 whitespace-nowrap text-[9.5px] tabular-nums tracking-normal text-muted-foreground/60">
               {digitText && focusCol === colIdx ? (
                 <span className="font-semibold text-accent">→ {digitText}</span>
               ) : (
@@ -296,7 +302,9 @@ export function MillerColumns({ books, selection, chapterCount, verseCount, onSe
                     }}
                     onClick={() => handlePick(colIdx, item)}
                     className={cn(
-                      'group relative mb-0.5 flex h-8 w-full items-center gap-2 rounded-[5px] px-2 text-left text-[13px] transition-colors',
+                      'group relative mb-0.5 flex h-8 w-full items-center gap-2 rounded-[5px] px-2 text-[13px] transition-colors',
+                      // 书卷列左对齐（编号 + 书名），数字列居中，让数字落在框的正中间
+                      colIdx === 0 ? 'text-left' : 'justify-center text-center',
                       'focus-ring',
                       item.selected
                         ? 'font-medium text-accent'
@@ -317,7 +325,7 @@ export function MillerColumns({ books, selection, chapterCount, verseCount, onSe
                         {item.sublabel}
                       </span>
                     )}
-                    <span className={cn('min-w-0 flex-1 truncate', colIdx > 0 && 'tabular-nums')}>{item.label}</span>
+                    <span className={cn(colIdx === 0 ? 'min-w-0 flex-1 truncate' : 'tabular-nums')}>{item.label}</span>
                   </button>
                 ),
               )
@@ -331,11 +339,13 @@ export function MillerColumns({ books, selection, chapterCount, verseCount, onSe
 
 /** 后三列在无前置选择时的提示 */
 function EmptyHint({ colIdx }: { colIdx: number }) {
-  const hints = ['', '请先选择书卷', '请先选择章节', '请先选择起始节'];
+  // 列宽仅约 64px，用 \n 在语义处断行，避免浏览器把「起始节」拆开
+  const hints = ['', '先选\n书卷', '先选\n章节', '先选\n起始节'];
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-2 px-4 text-center">
+    <div className="flex h-full flex-col items-center justify-center gap-2 px-1.5 text-center">
       <BookOpen className="h-5 w-5 text-muted-foreground/30" strokeWidth={1.5} />
-      <p className="text-xs text-muted-foreground/50">{hints[colIdx]}</p>
+      {/* 列宽很窄（约 64px），7 个字硬撑会变成一字一行，这里改用小字号自然折两行 */}
+      <p className="whitespace-pre-line text-[11px] leading-4 text-muted-foreground/50">{hints[colIdx]}</p>
     </div>
   );
 }

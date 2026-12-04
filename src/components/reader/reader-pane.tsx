@@ -53,6 +53,8 @@ export function ReaderPane({ versionCodes, mode, className }: ReaderPaneProps) {
       onToggleHighlight={toggleHighlight}
       autoScroll={autoScroll}
       scrollSync
+      browseMode={settings.browseMode}
+      pageAnimation={settings.pageAnimation}
       className={className}
     />
   );

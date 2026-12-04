@@ -31,6 +31,8 @@ import type { BookMeta, CompareMode, PassageItem, TitleMode, VersionData } from 
 import { VerseItem } from './verse-item';
 import { VerseText } from './verse-text';
 import { SelectionCopyBar } from './selection-copy-bar';
+import { PagedView, type PageAnimation } from './paged-view';
+import { takePendingAnchor } from '@/stores/use-page-store';
 
 /**
  * 自动滚动速度 → 每帧像素（用户反馈：原速度太快，人眼跟不上，故整体大幅降速）
@@ -166,6 +168,10 @@ interface PassageViewProps {
   className?: string;
   /** 标题区（书卷/章 + 译本名） */
   header?: boolean;
+  /** 浏览方式（滚动 / 翻页；分屏自动回退滚动） */
+  browseMode?: 'scroll' | 'paged';
+  /** 翻页动画 */
+  pageAnimation?: PageAnimation;
 }
 
 /* ---------- 行模型 ---------- */
@@ -191,7 +197,7 @@ interface ParaRow {
 type PassageRow = VerseRow | ParaRow;
 
 /** 扁平渲染项（含标题 / 分割线伪行） */
-type FlatItem =
+export type FlatItem =
   | { type: 'row'; key: string; row: PassageRow }
   | { type: 'title'; key: string; title: string; titleMode: TitleMode }
   | { type: 'divider'; key: string };
@@ -319,7 +325,7 @@ function buildSection(
 }
 
 /** 标题块（pinned / inline 两处共用同一份 JSX，保证三屏一致） */
-function makeTitleBlock(title: string, titleMode: TitleMode, t: PassageTypography) {
+export function makeTitleBlock(title: string, titleMode: TitleMode, t: PassageTypography) {
   return (
     <div
       key={title}
@@ -444,6 +450,8 @@ export function PassageView({
   scrollIndex = 0,
   className,
   header = true,
+  browseMode = 'scroll',
+  pageAnimation = 'fade',
 }: PassageViewProps) {
   const books = useBibleStore((s) => s.books);
   const dataCache = useBibleStore((s) => s.dataCache);
@@ -453,8 +461,9 @@ export function PassageView({
   /** 标题语言跟随本窗格首个译本（分屏两栏各自语言；英文译本用英文标题） */
   const isEnSection = (getVersionMeta(versionCodes[0])?.language ?? 'zh-Hans').startsWith('en');
 
+  const paged = browseMode === 'paged' && mode !== 'split';
   const parentRef = useRef<HTMLDivElement>(null);
-  useAutoScroll(parentRef, autoScroll);
+  useAutoScroll(parentRef, paged ? 0 : autoScroll);
   // 光标拖选捕获（仅交互模式）：拖选经文 → 解析字符区间 → 供高亮/下划线只作用于选区
   useCaptureTextSelection(parentRef, interactive);
 
@@ -489,7 +498,25 @@ export function PassageView({
 
   const hasContent = flat.some((it) => it.type === 'row');
 
-  usePassageScrollSync(parentRef, scrollIndex, scrollSync, flat);
+  /** 影响分页的布局指纹（尺寸变化由 PagedView 的 ResizeObserver 自行处理） */
+  const layoutKey = [
+    versionCodes.join(','),
+    passages.map((p) => `${p.bookId}:${p.chapter}:${p.startVerse ?? ''}:${p.endVerse ?? ''}`).join('|'),
+    t.layoutMode, t.fontSize, t.lineHeight, t.margin, t.letterSpacing, t.indent,
+    t.titleMode, t.titleFormat, t.titleAlign, t.verseAlign, t.showVerseNumber,
+    header, isEnSection,
+  ].join('~');
+
+  /** 页脚章名候选：随当前页起始节切换 */
+  const chapterSources = useMemo(
+    () => sections.map((s) => ({
+      key: `${s.book?.id ?? 0}:${s.chapter}`,
+      label: s.book ? `${isEnSection ? s.book.nameEn : s.book.nameCn} ${s.chapter}` : `第${s.chapter}章`,
+    })),
+    [sections, isEnSection],
+  );
+
+  usePassageScrollSync(parentRef, scrollIndex, scrollSync && !paged, flat);
 
   // ── 经文列表改为「正常文档流」渲染（不再使用虚拟滚动）──────────────────────
   // 每屏经文通常只有几十行。虚拟列表的「行高测量 + 绝对定位」在切译本 / 改排版 / 缩放时
@@ -510,6 +537,22 @@ export function PassageView({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scrollToVerse]);
+
+  /** 从翻页切回滚动：定位到翻页时正在读的那一节 */
+  useEffect(() => {
+    if (paged || browseMode !== 'scroll') return;
+    const a = takePendingAnchor();
+    if (!a) return;
+    const m = /^(\d+):(\d+):(\d+)/.exec(a);
+    if (!m) return;
+    const host = parentRef.current;
+    if (!host) return;
+    const target =
+      host.querySelector<HTMLElement>(`[data-vmeta^="${m[1]}:${m[2]}:${m[3]}:"]`) ??
+      host.querySelector<HTMLElement>(`[data-verse="${m[3]}"]`);
+    if (!target) return;
+    try { target.scrollIntoView({ block: 'start' }); } catch { /* noop */ }
+  }, [paged, browseMode, flat]);
 
   /** 标题外层：与经文列同宽居中（左靠齐时与经文开头对齐） */
   const titleColumn = (node: React.ReactNode) => (
@@ -540,8 +583,26 @@ export function PassageView({
         </div>
       )}
 
-      {/* 经文滚动区 */}
-      <div ref={parentRef} className={cn('scrollbar-thin min-h-0 flex-1 overflow-y-auto', `paper-${t.texture}`)}>
+      {paged ? (
+        <PagedView
+          flat={flat}
+          typography={t}
+          mode={mode}
+          layoutKey={layoutKey}
+          chapterSources={chapterSources}
+          animation={pageAnimation}
+          interactive={interactive}
+          highlightedVerses={highlightedVerses}
+          highlightVersionCodes={hCodes}
+          selectColor={selectColor}
+          panelId={panelId}
+          onToggleHighlight={onToggleHighlight}
+          isMirror={!scrollSync}
+          hostRef={parentRef}
+        />
+      ) : (
+        /* 经文滚动区 */
+        <div ref={parentRef} className={cn('scrollbar-thin min-h-0 flex-1 overflow-y-auto', `paper-${t.texture}`)}>
         {!hasContent ? (
           // 空面板（passages 为空）= 清屏画面：纯画布底色，不显示任何提示；
           // 有经文段但本节在该译本无内容时，才给出「暂无内容」提示。
@@ -607,9 +668,10 @@ export function PassageView({
                 </div>
               );
             })}
-          </div>
-        )}
-      </div>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -731,7 +793,7 @@ interface VerseBlockProps {
   onToggleHighlight?: (verse: number, bookId?: number, chapter?: number) => void;
 }
 
-function VerseBlock({ row, typography: t, stacked, interactive, highlightedVerses, highlightVersionCodes, selectColor, panelId, onToggleHighlight }: VerseBlockProps) {
+export function VerseBlock({ row, typography: t, stacked, interactive, highlightedVerses, highlightVersionCodes, selectColor, panelId, onToggleHighlight }: VerseBlockProps) {
   const godTermSwap = useBibleStore((s) => s.godTermSwap);
   // 高亮按面板隔离：投影窗以 payload.activePanelId（panelId 显式传入）为准，
   // 主控台回退到本窗口 store 的 activePanelId——避免两窗口面板 id 不一致时读错桶
@@ -818,7 +880,7 @@ interface ParaBlockProps {
   onToggleHighlight?: (verse: number, bookId?: number, chapter?: number) => void;
 }
 
-function ParaBlock({ row, typography: t, stacked, interactive, highlightedVerses, highlightVersionCodes, selectColor, panelId, onToggleHighlight }: ParaBlockProps) {
+export function ParaBlock({ row, typography: t, stacked, interactive, highlightedVerses, highlightVersionCodes, selectColor, panelId, onToggleHighlight }: ParaBlockProps) {
   const godTermSwap = useBibleStore((s) => s.godTermSwap);
   // 高亮按面板隔离：投影窗以 payload.activePanelId（panelId 显式传入）为准，
   // 主控台回退到本窗口 store 的 activePanelId——避免两窗口面板 id 不一致时读错桶

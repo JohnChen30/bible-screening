@@ -9,7 +9,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import { Github, Globe, Info, Keyboard, RotateCcw, Settings, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Github, Globe, Info, Keyboard, RotateCcw, Settings, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -21,6 +21,7 @@ import {
   type ShortcutActionId,
 } from '@/lib/shortcuts';
 import { GITHUB_REPO_URL, WEB_APP_URL, getAppVersion, openExternal } from '@/lib/app-info';
+import { CHANGELOG } from '@/lib/changelog';
 
 type TabId = 'shortcuts' | 'about';
 
@@ -197,17 +198,82 @@ function ShortcutsTab() {
 
 function AboutTab() {
   const [version, setVersion] = useState('…');
+  const [showHistory, setShowHistory] = useState(false);
   useEffect(() => {
     void getAppVersion().then(setVersion);
   }, []);
 
+  // 点击版本号进入更新历史视图
+  if (showHistory) {
+    return (
+      <div className="space-y-2">
+        <button
+          onClick={() => setShowHistory(false)}
+          className="flex items-center gap-1 rounded-md px-1 py-0.5 text-[12px] text-muted-foreground transition-colors hover:text-foreground focus-ring"
+        >
+          <ChevronLeft className="h-3.5 w-3.5" />
+          返回
+        </button>
+        <p className="px-1 text-[11px] leading-relaxed text-muted-foreground/70">
+          每个版本的更新内容，按时间从新到旧排列。
+        </p>
+        <div className="space-y-2">
+          {CHANGELOG.map((note, i) => {
+            const current = `v${note.version}` === `v${version}`;
+            return (
+              <div
+                key={note.version}
+                className={cn(
+                  'rounded-[10px] p-3 ring-1 ring-inset',
+                  current ? 'bg-accent/[0.07] ring-accent/35' : 'bg-foreground/[0.035] ring-foreground/[0.06]',
+                )}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5">
+                    <span className="text-[13px] font-semibold tabular-nums text-foreground/90">v{note.version}</span>
+                    {current && (
+                      <span className="rounded bg-accent/15 px-1.5 py-0.5 text-[10px] text-accent">当前版本</span>
+                    )}
+                    {i === 0 && !current && (
+                      <span className="rounded bg-foreground/[0.06] px-1.5 py-0.5 text-[10px] text-muted-foreground">最新</span>
+                    )}
+                  </span>
+                  <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground/70">{note.date}</span>
+                </div>
+                <p className="mt-1 text-[11px] font-medium text-foreground/75">{note.title}</p>
+                <ul className="mt-2 space-y-1.5">
+                  {note.highlights.map((h, j) => (
+                    <li key={j} className="flex gap-2 text-[11px] leading-relaxed text-muted-foreground">
+                      <span className="mt-[6px] h-1 w-1 shrink-0 rounded-full bg-accent/60" />
+                      <span>{h}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-2">
-      {/* 版本号 */}
-      <div className="flex items-center justify-between rounded-[10px] bg-foreground/[0.035] px-3 py-2.5 ring-1 ring-inset ring-foreground/[0.06]">
-        <span className="text-[13px] text-foreground/85">当前版本</span>
-        <span className="tabular-nums text-xs text-muted-foreground">v{version}</span>
-      </div>
+      {/* 版本号：点击展开更新历史 */}
+      <button
+        onClick={() => setShowHistory(true)}
+        title="查看更新历史"
+        className="flex w-full items-center justify-between rounded-[10px] bg-foreground/[0.035] px-3 py-2.5 text-left ring-1 ring-inset ring-foreground/[0.06] transition-colors hover:bg-foreground/[0.06] focus-ring"
+      >
+        <span className="flex items-center gap-2">
+          <span className="text-[13px] text-foreground/85">当前版本</span>
+          <span className="text-[10px] text-muted-foreground/60">点击查看更新历史</span>
+        </span>
+        <span className="flex items-center gap-1">
+          <span className="tabular-nums text-xs text-muted-foreground">v{version}</span>
+          <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/60" />
+        </span>
+      </button>
 
       {/* 外链 */}
       <div className="space-y-1.5">

@@ -9,6 +9,7 @@
 
 import { check, type Update } from '@tauri-apps/plugin-updater';
 import { relaunch } from '@tauri-apps/plugin-process';
+import { markUpdatePending } from './whats-new';
 
 const isTauri = () => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
@@ -28,6 +29,8 @@ export async function installUpdate(update: Update | null): Promise<boolean> {
   if (!update || !isTauri()) return false;
   try {
     await update.downloadAndInstall();
+    // 标记「下次启动显示本次更新内容」：重启后 localStorage 仍在，弹窗据此触发
+    markUpdatePending();
     // 安装完成 → 重启应用以应用新版本
     await relaunch();
     return true;

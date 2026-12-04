@@ -18,6 +18,8 @@ import {
   ArrowLeftRight,
   BookOpenText,
   Check,
+  ChevronLeft,
+  ChevronRight,
   ChevronDown,
   Columns2,
   Moon,
@@ -40,6 +42,7 @@ import { TitleModeSwitch } from '@/components/reader/title-mode-switch';
 import { SearchBox } from '@/components/search/search-box';
 import { PanelBar } from '@/components/panels/panel-bar';
 import { SettingsPopover } from '@/components/settings/settings-popover';
+import { WhatsNewDialog } from '@/components/settings/whats-new-dialog';
 import { TitleBar } from '@/components/title-bar';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -48,6 +51,8 @@ import { useBibleStore } from '@/stores/use-bible-store';
 import { usePanelsStore } from '@/stores/use-panels-store';
 import { useCanvasSettingsStore } from '@/stores/use-canvas-settings-store';
 import { useReaderSettingsStore } from '@/stores/use-reader-settings-store';
+import { usePageStore } from '@/stores/use-page-store';
+import { PAGE_NOTICE_EVENT } from '@/lib/browse-mode';
 import { useHighlightsStore } from '@/stores/use-highlights-store';
 import { useShortcutsStore } from '@/stores/use-shortcuts-store';
 import { matchesShortcut } from '@/lib/shortcuts';
@@ -89,6 +94,23 @@ export function ConsolePage() {
   /** 追加模式：开启后，在分栏里选一段新经文即追加到当前面板下方（而非替换） */
   const [appendMode, setAppendMode] = useState(false);
   const [theme, setThemeState] = useState<Theme>(() => getTheme());
+  const browseMode = useReaderSettingsStore((s) => s.browseMode);
+  const setReaderSetting = useReaderSettingsStore((s) => s.set);
+  const page = usePageStore((s) => s.page);
+  const pageCount = usePageStore((s) => s.pageCount);
+  const chapterLabel = usePageStore((s) => s.chapterLabel);
+  const setPage = usePageStore((s) => s.setPage);
+  const hasPassages = usePanelsStore((s) => {
+    const p = s.panels.find((x) => x.id === s.activePanelId);
+    return !!p && p.passages.length > 0;
+  });
+  const [pageNotice, setPageNotice] = useState('');
+  const pagedActive = browseMode === 'paged' && compareMode !== 'split';
+
+  const flashPageNotice = useCallback((msg: string) => {
+    setPageNotice(msg);
+    window.setTimeout(() => setPageNotice((cur) => (cur === msg ? '' : cur)), 2600);
+  }, []);
 
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -216,6 +238,25 @@ export function ConsolePage() {
     settle();
   };
 
+  /** 切面板 / 改选区 / 换译本：翻页回到新内容第 1 页 */
+  useEffect(() => {
+    usePageStore.getState().reset();
+  }, [activePanelId, selection.bookId, selection.chapter, selection.startVerse, selection.endVerse, activeVersionIds.join(',')]);
+
+  useEffect(() => {
+    if (browseMode === 'paged' && compareMode === 'split') {
+      usePageStore.getState().reset();
+      setReaderSetting('browseMode', 'scroll');
+      flashPageNotice('分屏对照暂不支持翻页，已切回滚动');
+    }
+  }, [compareMode, browseMode, setReaderSetting, flashPageNotice]);
+
+  useEffect(() => {
+    const onNotice = (e: Event) => flashPageNotice((e as CustomEvent<string>).detail);
+    window.addEventListener(PAGE_NOTICE_EVENT, onNotice);
+    return () => window.removeEventListener(PAGE_NOTICE_EVENT, onNotice);
+  }, [flashPageNotice]);
+
   useEffect(() => {
     void loadBible();
   }, [loadBible]);
@@ -287,6 +328,7 @@ export function ConsolePage() {
       const scrollIds = ['scroll1', 'scroll2', 'scroll3', 'scroll4', 'scroll5'] as const;
       for (const id of scrollIds) {
         if (matchesShortcut(e, bindings[id])) {
+          if (useReaderSettingsStore.getState().browseMode === 'paged') return;
           if (target.closest?.('[aria-label="经文选择器"]')) return;
           if (!ps.isProjecting) return;
           const n = Number(id.slice(-1));
@@ -369,6 +411,8 @@ export function ConsolePage() {
 
   return (
     <div ref={rootRef} id="app-root-fs" className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
+      {/* 更新后首次启动的「本次更新内容」弹窗（仅主控台；投影窗不显示） */}
+      <WhatsNewDialog />
       <TitleBar />
       <div className="flex min-h-0 flex-1">
       {/* ============ 左侧：Miller Columns ============ */}
@@ -478,6 +522,7 @@ export function ConsolePage() {
           {/* 标题显示方式（常驻顶部 / 随文滚动 / 不显示）— 常驻可见 */}
           <TitleModeSwitch className="ml-1" />
 
+
           {/* 关键词检索（弹性区域：窄窗口时收缩，避免把右侧按钮挤出可视区） */}
           <div className="ml-auto flex min-w-0 flex-1 items-center justify-center px-1">
             <SearchBox />
@@ -509,7 +554,7 @@ export function ConsolePage() {
             <LoadingState status={status} error={error} onRetry={loadBible} />
           ) : (
             <motion.div
-              className="shrink-0"
+              className="relative flex shrink-0 flex-col items-center"
               style={{
                 // 宽度为 MotionValue：侧栏开合弹簧动画、窗口尺寸变化立即跟随（见 containerW）
                 width: containerW,
@@ -517,14 +562,64 @@ export function ConsolePage() {
                 height: refStageH > 0 ? refStageH : '100%',
               }}
             >
-              <PanelCanvas
-                ratio={aspectRatio}
-                bg={readerBg || 'var(--reader-bg)'}
-                baseWidth={panelBaseWidth}
-                onMeasure={onCanvasMeasure}
-              >
-                <ReaderArea />
-              </PanelCanvas>
+              <div className="relative min-h-0 w-full flex-1">
+                <PanelCanvas
+                  ratio={aspectRatio}
+                  bg={readerBg || 'var(--reader-bg)'}
+                  baseWidth={panelBaseWidth}
+                  onMeasure={onCanvasMeasure}
+                  className={pagedActive ? '!px-14' : undefined}
+                >
+                  <ReaderArea />
+                </PanelCanvas>
+
+                {pagedActive && (
+                  <>
+                    <button
+                      type="button"
+                      aria-label="上一页"
+                      disabled={page <= 0}
+                      onClick={() => setPage(page - 1)}
+                      className="absolute left-2 top-1/2 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-card/80 text-muted-foreground shadow-sm transition-all hover:border-accent/45 hover:bg-accent/10 hover:text-accent disabled:pointer-events-none disabled:opacity-25"
+                    >
+                      <ChevronLeft className="h-5 w-5" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="下一页"
+                      disabled={pageCount <= 1 || page >= pageCount - 1}
+                      onClick={() => setPage(page + 1)}
+                      className="absolute right-2 top-1/2 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-card/80 text-muted-foreground shadow-sm transition-all hover:border-accent/45 hover:bg-accent/10 hover:text-accent disabled:pointer-events-none disabled:opacity-25"
+                    >
+                      <ChevronRight className="h-5 w-5" />
+                    </button>
+                  </>
+                )}
+
+                {pageNotice && (
+                  <div className="pointer-events-none absolute bottom-5 left-1/2 z-20 -translate-x-1/2 rounded-lg bg-foreground/90 px-3 py-1.5 text-[11px] text-background shadow-lg">
+                    {pageNotice}
+                  </div>
+                )}
+              </div>
+
+              {pagedActive && hasPassages && (
+                <div className="grid h-9 w-full shrink-0 grid-cols-[1fr_auto_1fr] items-center px-14 text-[11px] text-muted-foreground">
+                  <span className="truncate font-medium text-foreground/70">{chapterLabel}</span>
+                  <span className="flex items-baseline gap-1 font-variant-numeric tabular-nums">
+                    <b className="text-sm font-semibold text-foreground">{page + 1}</b>
+                    <span className="opacity-50">/</span>
+                    <span>{pageCount}</span>
+                    <span className="ml-1 opacity-50">章内</span>
+                  </span>
+                  <span className="h-[3px] w-24 justify-self-end overflow-hidden rounded-full bg-foreground/10">
+                    <span
+                      className="block h-full rounded-full bg-accent transition-[width] duration-200"
+                      style={{ width: `${pageCount > 1 ? ((page + 1) / pageCount) * 100 : 100}%` }}
+                    />
+                  </span>
+                </div>
+              )}
             </motion.div>
           )}
         </div>

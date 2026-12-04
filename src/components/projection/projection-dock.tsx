@@ -24,6 +24,8 @@ import { useBibleStore } from '@/stores/use-bible-store';
 import { highlightsOf, NO_PANEL, useHighlightsStore, verseKey } from '@/stores/use-highlights-store';
 import { suppressSelectionClearFor, useTextSelectionStore } from '@/stores/use-text-selection-store';
 import { highlightBg, usePaletteStore } from '@/stores/use-palette-store';
+import { useReaderSettingsStore } from '@/stores/use-reader-settings-store';
+import { BrowseModeSwitch } from '@/components/reader/browse-mode-switch';
 
 /** 是否运行在 Tauri 桌面端（v2 注入 __TAURI_INTERNALS__） */
 const isTauri = () => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
@@ -39,6 +41,7 @@ export function ProjectionDock() {
   const toggleBlackout = usePanelsStore((s) => s.toggleBlackout);
   const clearScreen = usePanelsStore((s) => s.clearScreen);
   const setAutoScroll = usePanelsStore((s) => s.setAutoScroll);
+  const paged = useReaderSettingsStore((s) => s.browseMode) === 'paged';
   const stopProjection = usePanelsStore((s) => s.stopProjection);
 
   const books = useBibleStore((s) => s.books);
@@ -393,6 +396,9 @@ export function ProjectionDock() {
               </>
             )}
           </div>
+          <span className="h-4 w-px bg-border" />
+          {/* 浏览方式：两键分段控件，与顶栏控件同一观感，靠右 */}
+          <BrowseModeSwitch />
         </div>
 
         {/* ============ 投影组（投影时显示，最右侧） ============ */}
@@ -436,11 +442,12 @@ export function ProjectionDock() {
               {[1, 2, 3, 4, 5].map((speed) => (
                 <button
                   key={speed}
-                  title={`自动滚动 ${speed} 档${autoScroll === speed ? '（点击停止）' : ''}`}
+                  title={paged ? '翻页模式下不使用自动滚动' : `自动滚动 ${speed} 档${autoScroll === speed ? '（点击停止）' : ''}`}
                   aria-label={`自动滚动-${speed}`}
+                  disabled={paged}
                   onClick={() => setAutoScroll(autoScroll === speed ? 0 : speed)}
                   className={cn(
-                    'flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-medium transition-all focus-ring',
+                    'flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-medium transition-all focus-ring disabled:cursor-not-allowed disabled:opacity-30',
                     autoScroll === speed
                       ? 'bg-accent text-accent-foreground'
                       : 'bg-foreground/[0.06] text-muted-foreground hover:bg-foreground/10 hover:text-foreground',

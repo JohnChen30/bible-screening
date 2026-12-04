@@ -14,6 +14,10 @@ export type ReaderFont = 'serif' | 'sans';
 export type LayoutMode = 'verse' | 'paragraph';
 /** 标题格式：约翰福音 第3章 / 创世记 1:1-10 */
 export type TitleFormat = 'chapterCn' | 'reference';
+/** 浏览方式：滚动 / 翻页 */
+export type BrowseMode = 'scroll' | 'paged';
+/** 翻页动画：仅淡入淡出（平移 / 立体已移除） */
+export type PageAnimation = 'fade';
 import type { TitleMode } from '@/lib/types';
 export type { TitleMode };
 
@@ -39,6 +43,12 @@ interface ReaderSettings {
   titleAlign: TitleAlign;
   /** 经文对齐方式（左 / 中 / 右；默认左） */
   verseAlign: TitleAlign;
+  /** 浏览方式（滚动 / 翻页） */
+  browseMode: BrowseMode;
+  /** 翻页动画（固定淡入淡出） */
+  pageAnimation: PageAnimation;
+  /** 翻页动画时长（毫秒，淡入淡出；0 = 无动画） */
+  pageFadeMs: number;
 
   set: <K extends keyof ReaderSettings>(key: K, value: ReaderSettings[K]) => void;
   reset: () => void;
@@ -70,6 +80,9 @@ const DEFAULTS: Omit<ReaderSettings, 'set' | 'reset'> = {
   texture: 'none',
   titleAlign: 'left',
   verseAlign: 'left',
+  browseMode: 'scroll',
+  pageAnimation: 'fade',
+  pageFadeMs: 240,
 };
 
 export const useReaderSettingsStore = create<ReaderSettings>()(
@@ -85,7 +98,10 @@ export const useReaderSettingsStore = create<ReaderSettings>()(
       // v5：默认改为「逐节 / 字号 20 / 不加粗 / 无衬线 / 边距 3」（其余用户自定义保留）
       // v6：新增字间距 letterSpacing（默认 0.02em）
       // v7：新增段落首行缩进开关 indent（默认 true）
-      version: 7,
+      // v8：新增浏览方式 browseMode 与翻页动画 pageAnimation（默认滚动 / 平移）
+      // v9：移除立体 / 淡入，旧值一律回到平移
+      // v10：改为可调时长 pageFadeMs（默认 240ms，淡入淡出；0 = 无动画）
+      version: 10,
       migrate: (persisted) => {
         const p = (persisted ?? {}) as Partial<ReaderSettings>;
         const next = { ...DEFAULTS, ...p };
@@ -103,6 +119,11 @@ export const useReaderSettingsStore = create<ReaderSettings>()(
         if (p.letterSpacing === undefined) next.letterSpacing = DEFAULTS.letterSpacing;
         // v7：新增首行缩进开关（旧数据无此字段 → 默认开启）
         if (p.indent === undefined) next.indent = DEFAULTS.indent;
+        // v8：新增浏览方式与翻页动画（旧数据取默认）
+        if (p.browseMode !== 'paged' && p.browseMode !== 'scroll') next.browseMode = DEFAULTS.browseMode;
+        if (p.pageAnimation !== 'fade') next.pageAnimation = DEFAULTS.pageAnimation;
+        // 0 = 无动画，合法档位
+        if (typeof p.pageFadeMs !== 'number' || p.pageFadeMs < 0 || p.pageFadeMs > 1200) next.pageFadeMs = DEFAULTS.pageFadeMs;
         return next;
       },
     },

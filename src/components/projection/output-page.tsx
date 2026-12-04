@@ -19,6 +19,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { applyScrollRatio, onScrollRatio, requestScrollSync } from '@/lib/scroll-sync';
 import { useBibleStore } from '@/stores/use-bible-store';
 import { useHighlightsStore } from '@/stores/use-highlights-store';
+import { useReaderSettingsStore } from '@/stores/use-reader-settings-store';
 import { PassageLayout } from '../reader/passage-layout';
 import type { PassageTypography } from '../reader/passage-view';
 import { PanelCanvas } from '../reader/panel-canvas';
@@ -189,6 +190,8 @@ export function OutputPage() {
  */
 function PassageLayoutMirror({ payload, typography }: { payload: ProjectionPayload; typography: PassageTypography }) {
   const setGodTermSwap = useBibleStore((s) => s.setGodTermSwap);
+  const browseMode = useReaderSettingsStore((s) => s.browseMode);
+  const pageAnimation = useReaderSettingsStore((s) => s.pageAnimation);
 
   useEffect(() => {
     setGodTermSwap(payload.godTermSwap);
@@ -206,6 +209,8 @@ function PassageLayoutMirror({ payload, typography }: { payload: ProjectionPaylo
       panelId={payload.activePanelId}
       scrollToVerse={payload.cursorVerse}
       autoScroll={payload.autoScroll}
+      browseMode={browseMode}
+      pageAnimation={pageAnimation}
       className="h-full"
     />
   );

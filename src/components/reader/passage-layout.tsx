@@ -11,6 +11,7 @@ import { Fragment } from 'react';
 import { cn } from '@/lib/utils';
 import type { CompareMode, PassageItem } from '@/lib/types';
 import { PassageView, type PassageTypography } from './passage-view';
+import type { PageAnimation } from './paged-view';
 
 interface PassageLayoutProps {
   /** 经文段列表（单段或多段；多段遍历渲染，段间加淡分割线） */
@@ -39,6 +40,10 @@ interface PassageLayoutProps {
   autoScroll?: number;
   /** 滚动同步源（主控台阅读区=true 广播比例；投影窗=false 应用比例） */
   scrollSync?: boolean;
+  /** 浏览方式（分屏自动回退滚动） */
+  browseMode?: 'scroll' | 'paged';
+  /** 翻页动画 */
+  pageAnimation?: PageAnimation;
   className?: string;
 }
 
@@ -55,6 +60,8 @@ export function PassageLayout({
   scrollToVerse,
   autoScroll = 0,
   scrollSync = false,
+  browseMode = 'scroll',
+  pageAnimation = 'fade',
   className,
 }: PassageLayoutProps) {
   if (mode === 'split' && versionCodes.length >= 2) {
@@ -91,6 +98,8 @@ export function PassageLayout({
                 scrollToVerse={scrollToVerse}
                 autoScroll={autoScroll}
                 scrollSync={scrollSync}
+                browseMode={browseMode}
+                pageAnimation={pageAnimation}
                 scrollIndex={i}
                 className="h-full"
               />
@@ -116,6 +125,8 @@ export function PassageLayout({
       scrollToVerse={scrollToVerse}
       autoScroll={autoScroll}
       scrollSync={scrollSync}
+      browseMode={browseMode}
+      pageAnimation={pageAnimation}
       className={className}
     />
   );

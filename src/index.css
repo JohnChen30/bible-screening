@@ -368,3 +368,22 @@
 .focus-ring {
   @apply outline-none ring-offset-0 focus-visible:ring-2 focus-visible:ring-ring/70 focus-visible:ring-offset-1 focus-visible:ring-offset-background;
 }
+
+/* ============================================================================
+   翻页浏览模式（CSS 多栏：一栏 = 一页）
+   ========================================================================== */
+.paged-track {
+  /* 列宽 / 高度由 PagedView 按视口实测写入；column-fill:auto 保证一栏装满再开下一栏 */
+  column-fill: auto;
+  column-gap: 0;
+  will-change: transform;
+}
+.paged-track > div {
+  /* 防止浏览器把整个包容器当作不可分块推进下一栏 */
+  break-inside: auto;
+}
+.paged-track [data-passage-row] {
+  break-inside: auto;
+  orphans: 1;
+  widows: 1;
+}

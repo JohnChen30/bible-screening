@@ -12,7 +12,7 @@
  * 全部 HTTP 走 node:https（本环境 curl 不可用）
  */
 
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
@@ -35,7 +35,16 @@ const version = conf.version;
 const tag = `v${version}`;
 const productName = conf.productName ?? 'bible_screening';
 const exeName = `${productName}_${version}_x64-setup.exe`;
-const bundleDir = path.join(ROOT, 'src-tauri', 'target', 'release', 'bundle');
+// 兼容默认构建与指定 target（如 x86_64-pc-windows-gnu）两种产物目录
+const targetRoot = path.join(ROOT, 'src-tauri', 'target');
+const bundleCandidates = [path.join(targetRoot, 'release', 'bundle')];
+if (existsSync(targetRoot)) {
+  for (const entry of readdirSync(targetRoot, { withFileTypes: true })) {
+    if (!entry.isDirectory() || entry.name === 'release') continue;
+    bundleCandidates.push(path.join(targetRoot, entry.name, 'release', 'bundle'));
+  }
+}
+const bundleDir = bundleCandidates.find((d) => existsSync(path.join(d, 'nsis', exeName))) ?? bundleCandidates[0];
 const nsisDir = path.join(bundleDir, 'nsis');
 
 const assets = [

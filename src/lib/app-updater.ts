@@ -28,9 +28,10 @@ export async function checkForUpdate(): Promise<Update | null> {
 export async function installUpdate(update: Update | null): Promise<boolean> {
   if (!update || !isTauri()) return false;
   try {
-    await update.downloadAndInstall();
-    // 标记「下次启动显示本次更新内容」：重启后 localStorage 仍在，弹窗据此触发
+    // 必须在安装前打标记：Windows 上安装会直接结束当前进程，
+    // downloadAndInstall() 之后的代码往往没机会执行（这正是之前不弹窗的原因之一）。
     markUpdatePending();
+    await update.downloadAndInstall();
     // 安装完成 → 重启应用以应用新版本
     await relaunch();
     return true;

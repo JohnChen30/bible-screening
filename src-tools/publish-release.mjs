@@ -25,6 +25,12 @@ const PROXY = { host: '127.0.0.1', port: 7890 };
 
 const argIdx = process.argv.indexOf('--token');
 const TOKEN = (argIdx > -1 ? process.argv[argIdx + 1] : null) || process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
+/**
+ * --replace：同版本重发（不升版本号）时使用。
+ * 先删除同名旧资产再上传，并用 latest.json 的 notes 覆盖 Release 正文，
+ * 避免新包传不上去、老包继续被下载。
+ */
+const REPLACE = process.argv.includes('--replace');
 if (!TOKEN) {
   console.error('✗ 缺少 GitHub Token（或先跑 device-auth-publish.mjs）');
   process.exit(1);
@@ -158,14 +164,36 @@ const main = async () => {
 
   // 4. 上传资产
   console.log('\n[4/5] 上传资产…');
+  let releaseNotes = null;
+  try {
+    releaseNotes = JSON.parse(readFileSync(path.join(bundleDir, 'latest.json'), 'utf8')).notes ?? null;
+  } catch {
+    /* ignore */
+  }
+  if (REPLACE && releaseNotes) {
+    const r = await apiWithFallback('PATCH', `https://api.github.com/repos/${OWNER}/${REPO}/releases/${releaseId}`, {
+      body: releaseNotes,
+      name: tag,
+    });
+    if (r.status === 200) console.log('  ✓ Release 说明已更新');
+    else console.log(`  ⚠ 说明更新失败 HTTP ${r.status}：${(r.json?.message ?? r.text).slice(0, 150)}`);
+  }
   {
     const list = await apiWithFallback('GET', `https://api.github.com/repos/${OWNER}/${REPO}/releases/${releaseId}/assets`);
-    const existing = new Set((list.json ?? []).map((a) => a.name));
+    const existing = new Map((list.json ?? []).map((a) => [a.name, a.id]));
     for (const file of assets) {
       const name = path.basename(file);
       if (existing.has(name)) {
-        console.log(`  · 已存在，跳过：${name}`);
-        continue;
+        if (!REPLACE) {
+          console.log(`  · 已存在，跳过：${name}`);
+          continue;
+        }
+        const del = await apiWithFallback('DELETE', `https://api.github.com/repos/${OWNER}/${REPO}/releases/assets/${existing.get(name)}`);
+        if (del.status !== 204 && del.status !== 200) {
+          console.log(`  ⚠ 删除旧资产失败 ${name} HTTP ${del.status}`);
+          continue;
+        }
+        console.log(`  · 已删除旧资产：${name}`);
       }
       const ct = name.endsWith('.json') ? 'application/json' : name.endsWith('.sig') ? 'text/plain' : 'application/octet-stream';
       const url = `https://uploads.github.com/repos/${OWNER}/${REPO}/releases/${releaseId}/assets?name=${encodeURIComponent(name)}`;

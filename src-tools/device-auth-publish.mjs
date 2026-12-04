@@ -123,7 +123,9 @@ const main = async () => {
 };
 
 function publish(token) {
-  execFileSync('node', [path.join(ROOT, 'src-tools', 'publish-release.mjs')], {
+  // --replace 透传给发布脚本：同版本重发时先删旧资产再上传
+  const extra = process.argv.includes('--replace') ? ['--replace'] : [];
+  execFileSync('node', [path.join(ROOT, 'src-tools', 'publish-release.mjs'), ...extra], {
     cwd: ROOT,
     stdio: 'inherit',
     env: { ...process.env, GITHUB_TOKEN: token },

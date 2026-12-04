@@ -260,13 +260,13 @@ export function ProjectionDock() {
   return (
     <div data-projection-dock className="shrink-0 border-t border-border bg-card/40 px-4 py-2.5">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-        {/* ============ 高亮组（左侧，核心工具）：五色 + 下划线 + 清除格式 ============ */}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2" aria-label="高亮工具">
-          {/* 状态文案：固定宽度 + 数字等宽（tabular-nums），字数变化不引起右侧控件跳动 */}
+        {/* ============ 高亮组（左侧，核心工具）：状态胶囊 + 五色一体框 + 下划线 + 清除格式 ============ */}
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-2" aria-label="高亮工具">
+          {/* 状态文案胶囊：固定宽度 + 数字等宽（tabular-nums），字数变化不引起右侧控件跳动 */}
           <span
             key={nudge}
             className={cn(
-              'inline-block w-[7rem] shrink-0 whitespace-nowrap text-left text-xs tabular-nums text-foreground/70',
+              'inline-flex h-7 w-[7rem] shrink-0 items-center whitespace-nowrap rounded-lg border border-border bg-background px-2.5 text-left text-[11px] tabular-nums text-foreground/70',
               nudge > 0 && 'status-nudge',
             )}
           >
@@ -282,42 +282,48 @@ export function ProjectionDock() {
             aria-label="取消文字选区"
             onClick={clearPending}
             className={cn(
-              'flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground focus-ring',
+              'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground focus-ring',
               !hasPending && 'invisible',
             )}
           >
             <CircleOff className="h-3.5 w-3.5" strokeWidth={1.8} />
           </button>
-          <span className="h-4 w-px bg-border" />
-          {/* 「高亮」文字提示：紧跟在分隔线后、五个色圈之前，说明这几个色圈的用途 */}
-          <span className="select-none text-[11px] text-muted-foreground">高亮</span>
-          {/* 五色高亮：作用于目标区间（光标选区优先，否则整节）；再点同色去掉 */}
-          {highlightColors.map((c, i) => (
-            <button
-              key={i}
-              title={`高亮 ${i + 1}（${hasPending ? '作用于选区文字' : '作用于已选经文'}；再点同色去掉）`}
-              aria-label={`高亮-${i + 1}`}
-              aria-pressed={isColorActive(c)}
-              onMouseDown={keepSelection}
-              onClick={() => (hasTarget ? applyHighlight(c) : nudgeNoTarget())}
-              className={cn(
-                'h-5 w-5 rounded-full ring-1 ring-inset ring-black/10 transition-transform hover:scale-115 focus-ring',
-                !hasTarget && 'opacity-40',
-                isColorActive(c) && 'ring-2 ring-offset-1 ring-offset-card ring-foreground/70',
-              )}
-              style={{ backgroundColor: c }}
-            />
-          ))}
-          {/* 色板管理：彩虹圆圈 + 齿轮，逐个调整色圈颜色 */}
-          <PaletteManagerButton palette="highlight" side="top" />
-            <button
-              title={`下划线（${hasPending ? '作用于选区文字' : '作用于已选经文'}；再点去掉）`}
-              aria-label="下划线"
-              aria-pressed={anyUnderline}
-              onMouseDown={keepSelection}
-              onClick={() => (hasTarget ? applyUnderline() : nudgeNoTarget())}
+          {/* 五色高亮一体框：标题区「高亮」+ 五色圈 + 色板管理，整体同浏览方式规范 */}
+          <div className="flex h-7 shrink-0 items-center overflow-hidden rounded-lg border border-border bg-background">
+            <span className="flex h-full shrink-0 select-none items-center border-r border-border bg-foreground/[0.035] px-2.5 text-[11px] text-muted-foreground">
+              高亮
+            </span>
+            <div className="flex items-center gap-1 px-2">
+              {/* 五色高亮：作用于目标区间（光标选区优先，否则整节）；再点同色去掉 */}
+              {highlightColors.map((c, i) => (
+                <button
+                  key={i}
+                  title={`高亮 ${i + 1}（${hasPending ? '作用于选区文字' : '作用于已选经文'}；再点同色去掉）`}
+                  aria-label={`高亮-${i + 1}`}
+                  aria-pressed={isColorActive(c)}
+                  onMouseDown={keepSelection}
+                  onClick={() => (hasTarget ? applyHighlight(c) : nudgeNoTarget())}
+                  className={cn(
+                    'h-5 w-5 shrink-0 rounded-full ring-1 ring-inset ring-black/10 transition-transform hover:scale-115 focus-ring',
+                    !hasTarget && 'opacity-40',
+                    isColorActive(c) && 'ring-2 ring-offset-1 ring-offset-card ring-foreground/70',
+                  )}
+                  style={{ backgroundColor: c }}
+                />
+              ))}
+              {/* 色板管理：彩虹圆圈 + 齿轮，逐个调整色圈颜色 */}
+              <PaletteManagerButton palette="highlight" side="top" />
+            </div>
+          </div>
+          {/* 下划线：带边框独立控件 */}
+          <button
+            title={`下划线（${hasPending ? '作用于选区文字' : '作用于已选经文'}；再点去掉）`}
+            aria-label="下划线"
+            aria-pressed={anyUnderline}
+            onMouseDown={keepSelection}
+            onClick={() => (hasTarget ? applyUnderline() : nudgeNoTarget())}
             className={cn(
-              'flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-foreground/5 hover:text-foreground focus-ring',
+              'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border bg-background transition-colors hover:bg-foreground/5 hover:text-foreground focus-ring',
               !hasTarget && 'opacity-40',
               anyUnderline ? 'bg-accent/15 text-accent' : 'text-muted-foreground',
             )}
@@ -330,43 +336,52 @@ export function ProjectionDock() {
             aria-label="清除格式"
             disabled={!hasAnyFormat}
             onClick={clearAllFormats}
-            className="flex h-7 items-center gap-1 rounded-md px-2 text-[11px] text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground focus-ring disabled:opacity-40 disabled:pointer-events-none"
+            className="flex h-7 shrink-0 items-center gap-1 rounded-lg border border-border bg-background px-2 text-[11px] text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground focus-ring disabled:opacity-40 disabled:pointer-events-none"
           >
             <Eraser className="h-3.5 w-3.5" strokeWidth={1.8} />
             清除格式
           </button>
         </div>
 
-        {/* ============ 右侧：单选模式 + 强调色（点击色圈展开） ============ */}
-        <div className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-2">
-          {/* 单选 / 多选模式 */}
+        {/* ============ 右侧：单选模式 + 强调色 + 浏览方式，统一一体框规范 ============ */}
+        <div className="ml-auto flex flex-wrap items-center gap-x-2 gap-y-2">
+          {/* 单选 / 多选模式：带边框独立控件 */}
           <button
             title="单选模式：点击只选中一节（选择别的节原强调色消失）；关闭为多选"
             aria-pressed={singleSelectMode}
             onClick={() => setSingleSelectMode(!singleSelectMode)}
             className={cn(
-              'flex h-7 items-center gap-1 rounded-md px-2 text-[11px] font-medium transition-colors focus-ring',
+              'flex h-7 shrink-0 items-center gap-1 rounded-lg border border-border bg-background px-2 text-[11px] font-medium transition-colors focus-ring',
               singleSelectMode ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-foreground/5 hover:text-foreground',
             )}
           >
-            <Check className={cn('h-3.5 w-3.5', !singleSelectMode && 'opacity-0')} strokeWidth={2.6} />
+            {/* 圆形复选框：描边沿用按钮外框的 border 色，未选中也常显；选中后填勾，勾跟随文字色 */}
+            <span
+              aria-hidden
+              className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border border-border transition-colors"
+            >
+              {singleSelectMode && <Check className="h-2.5 w-2.5" strokeWidth={3.2} />}
+            </span>
             单选
           </button>
-          <span className="h-4 w-px bg-border" />
-          {/* 「强调色」文字提示：紧邻强调色色圈，说明它控制选中经文的文字/节号颜色 */}
-          <span className="select-none text-[11px] text-muted-foreground">强调色</span>
-          {/* 强调色：色圈按钮，点击展开多种颜色 */}
-          <div className="relative">
-            <button
-              title="强调色（选中经文颜色，点击展开）"
-              aria-label="强调色"
-              aria-expanded={accentOpen}
-              onClick={() => setAccentOpen((o) => !o)}
-              className="flex h-6 w-6 items-center justify-center rounded-full ring-1 ring-inset ring-black/15 transition-transform hover:scale-110 focus-ring"
-              style={{ backgroundColor: selectColor }}
-            >
-              <ChevronDown className="h-3 w-3 text-white/85 mix-blend-difference" strokeWidth={3} />
-            </button>
+          {/* 强调色一体框：标题区「强调色」+ 色圈，整体同浏览方式规范。
+              注意：调色盘是内部绝对定位面板，故此处不用 overflow-hidden。 */}
+          <div className="relative flex h-7 shrink-0 items-center rounded-lg border border-border bg-background">
+            <span className="flex h-full shrink-0 select-none items-center rounded-l-lg border-r border-border bg-foreground/[0.035] px-2.5 text-[11px] text-muted-foreground">
+              强调色
+            </span>
+            <div className="flex items-center px-2">
+              <button
+                title="强调色（选中经文颜色，点击展开）"
+                aria-label="强调色"
+                aria-expanded={accentOpen}
+                onClick={() => setAccentOpen((o) => !o)}
+                className="flex h-6 w-6 items-center justify-center rounded-full ring-1 ring-inset ring-black/15 transition-transform hover:scale-110 focus-ring"
+                style={{ backgroundColor: selectColor }}
+              >
+                <ChevronDown className="h-3 w-3 text-white/85 mix-blend-difference" strokeWidth={3} />
+              </button>
+            </div>
             {accentOpen && (
               <>
                 {/* 点击空白处关闭 */}
@@ -396,8 +411,7 @@ export function ProjectionDock() {
               </>
             )}
           </div>
-          <span className="h-4 w-px bg-border" />
-          {/* 浏览方式：两键分段控件，与顶栏控件同一观感，靠右 */}
+          {/* 浏览方式：一体框分段控件，靠右 */}
           <BrowseModeSwitch />
         </div>
 

@@ -296,22 +296,22 @@ export function MillerColumns({ books, selection, chapterCount, verseCount, onSe
                     }}
                     onClick={() => handlePick(colIdx, item)}
                     className={cn(
-                      'group relative mb-0.5 flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-[13px] transition-colors',
+                      'group relative mb-0.5 flex h-8 w-full items-center gap-2 rounded-[5px] px-2 text-left text-[13px] transition-colors',
                       'focus-ring',
                       item.selected
                         ? 'font-medium text-accent'
                         : 'text-foreground/75 hover:bg-foreground/[0.055] hover:text-foreground',
                     )}
                   >
-                    {/* 选中高亮：即时切换，不做 layoutId 飞行动画——键盘快速定位下该动画会残留旧框、新框呈「浅」过渡态 */}
+                    {/* 选中高亮：中性灰底（不掺强调色，避免红混米色发浑），靠字色点出选中 */}
                     {item.selected && (
-                      <span className="absolute inset-0 -z-10 rounded-lg bg-accent/12 ring-1 ring-inset ring-accent/20" />
+                      <span className="absolute inset-0 -z-10 rounded-[5px] bg-foreground/[0.08]" />
                     )}
                     {colIdx === 0 && (
                       <span
                         className={cn(
                           'flex h-5 min-w-[1.75rem] shrink-0 items-center justify-center rounded px-1 text-[11px] tabular-nums',
-                          item.selected ? 'bg-accent/15 text-accent' : 'bg-foreground/[0.06] text-muted-foreground',
+                          item.selected ? 'bg-accent/10 text-accent' : 'bg-foreground/[0.06] text-muted-foreground',
                         )}
                       >
                         {item.sublabel}

@@ -142,7 +142,7 @@ export function PanelCanvas({
         data-canvas-scale={scale.toFixed(4)}
         className={cn(
           'relative overflow-hidden',
-          sharp || isFill ? 'rounded-none' : 'rounded-2xl shadow-2xl ring-1 ring-border',
+          sharp || isFill ? 'rounded-none' : 'rounded-md shadow-2xl ring-1 ring-border',
         )}
         style={
           {
